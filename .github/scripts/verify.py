@@ -1,4 +1,4 @@
-"""六个内置示例的 Docker 合规测试。由 verify.sh 管理资源生命周期。"""
+"""独立题目模板的 Docker 合规测试。由 verify.sh 管理资源生命周期。"""
 import hashlib
 import json
 import os
@@ -8,7 +8,8 @@ import secrets
 import subprocess
 import sys
 
-NAMES = ("web-nginx", "web-python", "web-node", "web-php", "pwn-tcp", "crypto-tcp")
+NAMES = ("web-nginx", "web-python", "web-node", "web-php", "pwn-tcp", "crypto-tcp",
+         "flag-leet", "flag-wordlist", "flag-starlark")
 LITERAL = re.compile(rb"CYCTF\{[^{}\r\n]{1,100}\}")
 ROOT = Path(__file__).resolve().parents[2]
 CLIENT = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
@@ -52,7 +53,7 @@ def build(run, name):
         require(not path.is_symlink(), "题目目录不能依赖符号链接")
         if path.is_file():
             require(not LITERAL.search(path.read_bytes()), f"{path.name} 疑似包含硬编码答案")
-    port = 8080 if name.startswith("web-") else 9000
+    port = 9000 if name.endswith("-tcp") else 8080
     check_compose(name, port)
 
     image = f"{run}:{name}"
@@ -104,6 +105,21 @@ def check_runtime(container, value):
     require(stored == hashlib.sha256(value).hexdigest().encode(), "受限文件内容不匹配")
 
 
+def synthetic_inputs(name):
+    # 第一组模拟后台模式，第二组验证特殊字符在入口和响应之间原样保留。
+    if name == "flag-leet":
+        body = "".join(secrets.choice((c, c.upper())) for c in "orbit_across_the_quiet_bay")
+    elif name == "flag-wordlist":
+        words = ("ivy", "gale", "reed", "wave", "dove", "sand", "rain", "pine")
+        body = "_".join("-".join(secrets.choice(words) for _ in range(3)) for _ in range(2))
+    elif name == "flag-starlark":
+        body = "beacon-" + secrets.token_hex(16)
+    else:
+        body = secrets.token_hex(16)
+    for payload in (body, secrets.token_hex(16) + "!$%|~<&>\"'"):
+        yield "CYCTF" + "{" + payload + "}"
+
+
 def verify(run, name):
     print(f"[{name}] 构建 linux/amd64 并验证沙盒契约", flush=True)
     image, port = build(run, name)
@@ -120,9 +136,9 @@ def verify(run, name):
     check_filesystem(empty_name)
     docker("rm", empty_name)
 
-    for suffix in ("", "-!$%|~"):
+    puzzles = set()
+    for value in synthetic_inputs(name):
         # 只向受测容器注入一次性合成值，既不传命令行明文，也不回显响应。
-        value = "CYCTF" + "{" + secrets.token_hex(16) + suffix + "}"
         expected = hashlib.sha256(value.encode()).hexdigest()
         container = docker("run", "-d", *limits, "--env", "CYCTF_FLAG", image,
                            env={**os.environ, "CYCTF_FLAG": value}).decode().strip()
@@ -131,8 +147,12 @@ def verify(run, name):
                           "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
                           container).decode().strip()
             require(host, "实例未接入测试网桥")
-            docker("run", "--rm", "-i", *limits, "--entrypoint", "python3", CLIENT,
-                   "-IB", "-", name, host, port, expected, input=PROBE, timeout=60)
+            fingerprint = docker("run", "--rm", "-i", *limits, "--entrypoint", "python3", CLIENT,
+                                 "-IB", "-", name, host, port, expected, input=PROBE, timeout=60)
+            if name.startswith("flag-"):
+                require(re.fullmatch(rb"[0-9a-f]{64}\n", fingerprint), "缺少互动题题面指纹")
+                require(fingerprint not in puzzles, "更换合成输入后题面未变化")
+                puzzles.add(fingerprint)
             check_runtime(container, value.encode())
         finally:
             docker("rm", "-f", container)

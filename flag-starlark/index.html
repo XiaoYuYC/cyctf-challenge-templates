@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>信标调度 · CYCTF</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header><b>BEACON <span>/ 监听台</span></b><span>03 / STARLARK</span></header>
+    <section>
+      <div class="title">
+        <h1>信标调度</h1>
+        <svg viewBox="0 0 190 88" fill="none" stroke="currentColor" aria-hidden="true">
+          <g opacity=".33" stroke-dasharray="2 4"><path d="M0 16H190M0 44H190M0 72H190M20 0V88M70 0V88M120 0V88M170 0V88"/></g>
+          <path d="M0 44H20L26 36 33 53 40 44H54L61 23 68 67 76 44H90L97 5 106 82 114 44H135L142 28 149 58 156 44H185" stroke-width="2.5"/><circle cx="185" cy="44" r="3"/>
+        </svg>
+      </div>
+      <p>按表格<strong>从上到下</strong>读取信标。每行看拍号 <b>tick</b>，偶数选左通道，奇数选右通道。保留每组前导零，直接拼接六组读数。</p>
+      <aside><code><em>left</em> if tick % 2 == 0 else <em>right</em></code></aside>
+      <table aria-label="信标采样记录">
+        <thead><tr><th>拍号 tick</th><th>左通道 left</th><th>右通道 right</th></tr></thead>
+        <tbody>$board</tbody>
+      </table>
+    </section>
+    <footer id="result">
+      $feedback
+      <form method="post" action="/solve#result" autocomplete="off">
+        <label for="answer">填写 12 位十六进制读数</label>
+        <div class="entry">
+          <input id="answer" name="answer" maxlength="12" required spellcheck="false"
+                 placeholder="不加空格或 0x 前缀" autocapitalize="characters" autocorrect="off">
+          <button type="submit">发送读数 <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </footer>
+  </main>
+</body>
+</html>

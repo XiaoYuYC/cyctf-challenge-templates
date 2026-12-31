@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星图校准 · CYCTF</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header><b>ORBIT <span>/ 观测站</span></b><span>01 / LEET</span></header>
+    <section>
+      <div class="title">
+        <h1>星图校准</h1>
+        <svg viewBox="0 0 190 101" aria-hidden="true">
+          <g fill="none" stroke="currentColor"><path d="M11 74 48 46 78 62 113 18 150 45 178 28"/><ellipse cx="96" cy="50" rx="78" ry="34" transform="rotate(-16 96 50)" stroke-dasharray="3 6"/></g>
+          <g fill="currentColor"><circle cx="11" cy="74" r="3"/><circle cx="48" cy="46" r="4"/><circle cx="78" cy="62" r="3"/><circle cx="150" cy="45" r="3"/><circle cx="178" cy="28" r="3"/><path d="M113 2 116 15 129 18 116 21 113 34 110 21 97 18 110 15Z"/></g>
+        </svg>
+      </div>
+      <p>每组信号有五个字母，从左到右的权重为 <strong>16、8、4、2、1</strong>。只把大写字母的权重相加，按 1 = A、2 = B、…、26 = Z 转成字母。</p>
+      <aside>示例 &nbsp; <b>abCdE</b> 取第 3、5 位，4 + 1 = 5 → E</aside>
+      <ol aria-label="八组星图信号">$board</ol>
+    </section>
+    <footer id="result">
+      $feedback
+      <form method="post" action="/solve#result" autocomplete="off">
+        <label for="answer">按编号顺序填写 8 个字母</label>
+        <div class="entry">
+          <input id="answer" name="answer" maxlength="8" required spellcheck="false"
+                 placeholder="不加空格" autocapitalize="characters" autocorrect="off">
+          <button type="submit">校准星图 <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </footer>
+  </main>
+</body>
+</html>

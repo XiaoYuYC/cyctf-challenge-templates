@@ -1,5 +1,7 @@
 # Starlark 脚本派生 · 信标编号
 
+配套容器为[信标调度](../flag-starlark/README.md)。在模板仓库运行 `./flag-starlark/preview.sh` 即可用合成输入试玩。下面的脚本填入平台后台，容器仅接收其运行结果。
+
 本例为每个参赛单位和启动版本生成带有 `beacon-` 标记的编号。脚本由平台在沙盒中运行，题目容器无需安装 Starlark。
 
 ## 后台填写

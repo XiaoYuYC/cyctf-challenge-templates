@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 在独立的内部网桥上验证选中的模板。无参数时检查全部六个。
+# 在独立的内部网桥上验证选中的模板。无参数时检查全部模板。
 set +x
 set -euo pipefail
 unset CYCTF_FLAG

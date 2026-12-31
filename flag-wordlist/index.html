@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>潮汐航线 · CYCTF</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header><b>TIDELINE <span>/ 航海图</span></b><span>02 / WORDLIST</span></header>
+    <section>
+      <div class="title">
+        <h1>潮汐航线</h1>
+        <svg viewBox="0 0 180 105" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M5 78Q23 41 57 65T111 50" stroke-dasharray="4 5"/><circle cx="6" cy="78" r="3"/>
+          <g transform="translate(119 51)"><circle r="38"/><circle r="34" stroke-dasharray="1 4"/><path d="M-46 0H46M0-46V46M-26 26 26-26M26 26-26-26"/><path d="m20-30-9 37-31 23L-9-7Z" fill="currentColor"/><path d="m-15 24 6-28L9 6Z" stroke="none" fill="#f7f4e8"/></g>
+        </svg>
+      </div>
+      <p>从 <strong id="start">$start</strong> 出发，跟随每个格子里的箭头去下一站，直到 END。记下沿途五个港名，<strong>包含起点和终点</strong>。</p>
+      <ol aria-label="港口航线图">$board</ol>
+    </section>
+    <footer id="result">
+      $feedback
+      <form method="post" action="/solve#result" autocomplete="off">
+        <label for="answer">按航行顺序填写港名，用短横线连接</label>
+        <div class="entry">
+          <input id="answer" name="answer" maxlength="24" required spellcheck="false"
+                 placeholder="港名-港名-港名-港名-港名" autocapitalize="characters" autocorrect="off">
+          <button type="submit">确认航线 <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </footer>
+  </main>
+</body>
+</html>
