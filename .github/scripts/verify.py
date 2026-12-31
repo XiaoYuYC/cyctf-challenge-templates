@@ -10,9 +10,9 @@ import sys
 
 NAMES = ("web-nginx", "web-python", "web-node", "web-php", "pwn-tcp", "crypto-tcp")
 LITERAL = re.compile(rb"CYCTF\{[^{}\r\n]{1,100}\}")
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CLIENT = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
-PROBE = (ROOT / "scripts/probe.py").read_bytes()
+PROBE = Path(__file__).with_name("probe.py").read_bytes()
 
 
 def require(ok, message):
@@ -141,7 +141,7 @@ def verify(run, name):
 
 if __name__ == "__main__":
     run_id, *selected = sys.argv[1:]
-    require(re.fullmatch(r"cyctf-verify-[a-f0-9]{24}", run_id), "请使用 scripts/verify.sh")
+    require(re.fullmatch(r"cyctf-verify-[a-f0-9]{24}", run_id), "请使用 .github/scripts/verify.sh")
     require(set(selected) <= set(NAMES), "未知模板，可选值为 " + "、".join(NAMES))
     network = json.loads(docker("network", "inspect", run_id))[0]
     require(network["Internal"] and network["Driver"] == "bridge", "需要隔离的内部网桥")

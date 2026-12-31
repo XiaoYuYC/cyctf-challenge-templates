@@ -24,4 +24,4 @@
 
 在 `createServer` 回调中编写交互。依赖应在构建时准备，启动时不要执行包安装、访问外部接口或记录请求中的敏感内容。
 
-在完整模板仓库中可从本目录执行 `../scripts/verify.sh web-node` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。
+在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh web-node` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。

@@ -24,4 +24,4 @@
 
 适合不需要应用服务器的静态交互。新增页面时只把允许公开的文件放到站点目录，保留 `/tmp` 下的 PID 和缓存路径。
 
-在完整模板仓库中可从本目录执行 `../scripts/verify.sh web-nginx` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。
+在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh web-nginx` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。

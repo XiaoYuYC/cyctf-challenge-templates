@@ -24,4 +24,4 @@
 
 可以在 `Handler.do_GET` 中替换演示路由。示例按顺序处理请求，保留超时限制，避免空闲连接长期占用服务。
 
-在完整模板仓库中可从本目录执行 `../scripts/verify.sh web-python` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。
+在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh web-python` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。

@@ -24,4 +24,4 @@
 
 替换路由逻辑时保持固定文件路径。启动参数将 PHP 内存上限设为 64 MiB，关闭错误详情回显。该服务只适合隔离演练。
 
-在完整模板仓库中可从本目录执行 `../scripts/verify.sh web-php` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。
+在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh web-php` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`http` 协议、目标端口 `8080`、内存档位和 Flag 规则。

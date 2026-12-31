@@ -24,4 +24,4 @@
 
 适合演示连接即返回数据的文本协议。在 `serve` 中替换应答内容，保留写入超时并允许就绪探针提前断开。
 
-在完整模板仓库中可从本目录执行 `../scripts/verify.sh crypto-tcp` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`tcp` 协议、目标端口 `9000`、内存档位和 Flag 规则。
+在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh crypto-tcp` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`tcp` 协议、目标端口 `9000`、内存档位和 Flag 规则。

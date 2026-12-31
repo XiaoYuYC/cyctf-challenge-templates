@@ -3,7 +3,8 @@
 set +x
 set -euo pipefail
 unset CYCTF_FLAG
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+cd -- "$script_dir/../.."
 
 for cmd in docker python3; do
     command -v "$cmd" >/dev/null || { echo "需要 $cmd" >&2; exit 1; }
@@ -37,4 +38,4 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 docker network create --driver bridge --internal --label "$label" "$run" >/dev/null
-python3 -IB scripts/verify.py "$run" "$@"
+python3 -IB "$script_dir/verify.py" "$run" "$@"

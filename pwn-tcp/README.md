@@ -24,4 +24,4 @@
 
 在 `Ping.handle` 中替换请求处理逻辑。就绪探针会只连接后断开，不能依赖每个连接都发来完整请求。示例不执行客户端命令。
 
-在完整模板仓库中可从本目录执行 `../scripts/verify.sh pwn-tcp` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`tcp` 协议、目标端口 `9000`、内存档位和 Flag 规则。
+在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh pwn-tcp` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`tcp` 协议、目标端口 `9000`、内存档位和 Flag 规则。

@@ -18,4 +18,4 @@ jobs:
         with:
           persist-credentials: false
       - name: 构建并检查六个模板
-        run: ./scripts/verify.sh
+        run: ./.github/scripts/verify.sh
