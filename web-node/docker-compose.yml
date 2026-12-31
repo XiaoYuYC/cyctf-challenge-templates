@@ -1,12 +1,7 @@
-# 在本目录启动。仅用临时合成输入，不要在编排文件中写入真实答案。
 services:
   challenge:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      network: none
+    build: { context: ., network: none }
     platform: linux/amd64
-    user: "65532:65532"
     environment: [CYCTF_FLAG]
     read_only: true
     cap_drop: [ALL]
@@ -16,16 +11,6 @@ services:
     memswap_limit: 256m
     cpus: 0.5
     pids_limit: 64
-    restart: "no"
-    healthcheck:
-      test: ["CMD-SHELL", "unset CYCTF_FLAG; exec busybox nc -n -w 1 127.0.0.1 8080 </dev/null >/dev/null"]
-      interval: 2s
-      timeout: 2s
-      retries: 3
-      start_period: 3s
 
-# 每个项目单独创建内部网桥，不发布宿主机端口。
 networks:
-  default:
-    driver: bridge
-    internal: true
+  default: { internal: true }

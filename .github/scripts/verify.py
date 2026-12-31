@@ -25,26 +25,28 @@ def docker(*args, **kwargs):
     return subprocess.run(["docker", *args], stdout=subprocess.PIPE, check=True, **kwargs).stdout
 
 
-def check_compose(name, port):
+def check_compose(name):
     data = json.loads(docker("compose", "--env-file", "/dev/null", "-f",
                             f"{name}/docker-compose.yml", "config", "--format", "json",
                             env={**os.environ, "CYCTF_FLAG": "render-only"}))
     require(set(data["services"]) == {"challenge"}, "每个模板必须是独立的单服务项目")
     service = data["services"]["challenge"]
     require(Path(service["build"]["context"]).resolve() == ROOT / name
-            and service["build"]["dockerfile"] == "Dockerfile"
+            and service["build"].get("dockerfile", "Dockerfile") == "Dockerfile"
+            and service["build"]["network"] == "none"
             and service["platform"] == "linux/amd64"
             and service["environment"] == {"CYCTF_FLAG": "render-only"}
             and not any(service.get(k) for k in ("ports", "volumes", "privileged", "command", "entrypoint"))
+            and not {"user", "healthcheck"} & service.keys()
             and set(service["networks"]) == {"default"} and data["networks"]["default"]["internal"],
             "Compose 构建、注入或网络配置不合规")
-    require(service["read_only"] and service["user"] == "65532:65532"
+    require(service["read_only"]
             and service["cap_drop"] == ["ALL"]
             and service["security_opt"] == ["no-new-privileges:true"]
             and service["tmpfs"] == ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
-            and int(service["mem_limit"]) == 256 * 1024**2
-            and str(port) in service["healthcheck"]["test"][-1].split(),
-            "Compose 身份、资源或探针配置不合规")
+            and int(service["mem_limit"]) == int(service["memswap_limit"]) == 256 * 1024**2
+            and float(service["cpus"]) == 0.5 and int(service["pids_limit"]) == 64,
+            "Compose 权限或资源配置不合规")
 
 
 def build(run, name):
@@ -54,7 +56,7 @@ def build(run, name):
         if path.is_file():
             require(not LITERAL.search(path.read_bytes()), f"{path.name} 疑似包含硬编码答案")
     port = 9000 if name.endswith("-tcp") else 8080
-    check_compose(name, port)
+    check_compose(name)
 
     image = f"{run}:{name}"
     docker("build", "--quiet", "--platform", "linux/amd64", "--network", "none",
@@ -65,6 +67,10 @@ def build(run, name):
     require(cfg["User"] == "65532:65532" and not cfg.get("Volumes")
             and cfg["Entrypoint"] == ["/app/entrypoint.sh"]
             and set(cfg["ExposedPorts"]) == {f"{port}/tcp"}, "镜像用户、卷、入口或端口不合规")
+    probe = (cfg.get("Healthcheck") or {}).get("Test", [])
+    require(len(probe) == 2 and probe[0] == "CMD-SHELL"
+            and probe[1].startswith("unset CYCTF_FLAG;")
+            and f"127.0.0.1 {port} " in probe[1], "镜像就绪探针与服务端口不匹配")
     require(not any(k.startswith("CYCTF_FLAG=") for k in cfg.get("Env") or []),
             "镜像不得预设 CYCTF_FLAG")
     history = docker("history", "--no-trunc", "--format", "{{.CreatedBy}}", image)
