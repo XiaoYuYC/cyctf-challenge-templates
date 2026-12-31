@@ -1,0 +1,4 @@
+# 只将服务运行所需文件传给构建器。
+**
+!entrypoint.sh
+!server.py

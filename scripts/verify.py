@@ -1,0 +1,152 @@
+"""六个内置示例的 Docker 合规测试。由 verify.sh 管理资源生命周期。"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+
+NAMES = ("web-nginx", "web-python", "web-node", "web-php", "pwn-tcp", "crypto-tcp")
+LITERAL = re.compile(rb"CYCTF\{[^{}\r\n]{1,100}\}")
+ROOT = Path(__file__).resolve().parents[1]
+CLIENT = "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e"
+PROBE = (ROOT / "scripts/probe.py").read_bytes()
+
+
+def require(ok, message):
+    if not ok:
+        sys.exit(message)
+
+
+def docker(*args, **kwargs):
+    return subprocess.run(["docker", *args], stdout=subprocess.PIPE, check=True, **kwargs).stdout
+
+
+def check_compose(name, port):
+    data = json.loads(docker("compose", "--env-file", "/dev/null", "-f",
+                            f"{name}/docker-compose.yml", "config", "--format", "json",
+                            env={**os.environ, "CYCTF_FLAG": "render-only"}))
+    require(set(data["services"]) == {"challenge"}, "每个模板必须是独立的单服务项目")
+    service = data["services"]["challenge"]
+    require(Path(service["build"]["context"]).resolve() == ROOT / name
+            and service["build"]["dockerfile"] == "Dockerfile"
+            and service["platform"] == "linux/amd64"
+            and service["environment"] == {"CYCTF_FLAG": "render-only"}
+            and not any(service.get(k) for k in ("ports", "volumes", "privileged", "command", "entrypoint"))
+            and set(service["networks"]) == {"default"} and data["networks"]["default"]["internal"],
+            "Compose 构建、注入或网络配置不合规")
+    require(service["read_only"] and service["user"] == "65532:65532"
+            and service["cap_drop"] == ["ALL"]
+            and service["security_opt"] == ["no-new-privileges:true"]
+            and service["tmpfs"] == ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
+            and int(service["mem_limit"]) == 256 * 1024**2
+            and str(port) in service["healthcheck"]["test"][-1].split(),
+            "Compose 身份、资源或探针配置不合规")
+
+
+def build(run, name):
+    template = ROOT / name
+    for path in template.rglob("*"):
+        require(not path.is_symlink(), "题目目录不能依赖符号链接")
+        if path.is_file():
+            require(not LITERAL.search(path.read_bytes()), f"{path.name} 疑似包含硬编码答案")
+    port = 8080 if name.startswith("web-") else 9000
+    check_compose(name, port)
+
+    image = f"{run}:{name}"
+    docker("build", "--quiet", "--platform", "linux/amd64", "--network", "none",
+           "-t", image, name)
+    meta = json.loads(docker("image", "inspect", image))[0]
+    cfg = meta["Config"]
+    require((meta["Os"], meta["Architecture"]) == ("linux", "amd64"), "镜像架构错误")
+    require(cfg["User"] == "65532:65532" and not cfg.get("Volumes")
+            and cfg["Entrypoint"] == ["/app/entrypoint.sh"]
+            and set(cfg["ExposedPorts"]) == {f"{port}/tcp"}, "镜像用户、卷、入口或端口不合规")
+    require(not any(k.startswith("CYCTF_FLAG=") for k in cfg.get("Env") or []),
+            "镜像不得预设 CYCTF_FLAG")
+    history = docker("history", "--no-trunc", "--format", "{{.CreatedBy}}", image)
+    require(not LITERAL.search(history + json.dumps(cfg).encode()), "镜像元数据含硬编码答案")
+    return image, str(port)
+
+
+def check_filesystem(container):
+    # 从未注入输入的只读容器扫描完整文件系统，不落盘、不打印匹配内容。
+    # 合法答案最长 107 字节，保留跨读取块的边界。
+    tail = b""
+    found = False
+    with subprocess.Popen(["docker", "export", container], stdout=subprocess.PIPE) as stream:
+        while chunk := stream.stdout.read(1024 * 1024):
+            data = tail + chunk
+            found = found or bool(LITERAL.search(data))
+            tail = data[-106:]
+        require(stream.wait() == 0, "无法检查镜像文件系统")
+    require(not found, "镜像文件系统疑似包含硬编码答案")
+
+
+def check_runtime(container, value):
+    # /proc 读取失败也算失败，不能把没有读权限当成已清除。
+    env = docker("exec", container, "cat", "/proc/1/environ")
+    require(b"CYCTF_FLAG=" not in env and value not in env, "PID 1 环境未清理")
+    require(value not in docker("exec", container, "cat", "/proc/1/cmdline"), "命令行残留输入")
+    require(value not in docker("logs", container, stderr=subprocess.STDOUT), "日志残留输入")
+    docker("exec", container, "sh", "-ec", r"""
+        test "$(id -u):$(id -g)" = 65532:65532
+        test "$(stat -c '%a:%u:%g' /tmp/cyctf-flag)" = 400:65532:65532
+        test "$(df -k /tmp | awk 'END {print $2}')" = 16384
+        grep -Eq '^CapEff:[[:space:]]+0+$' /proc/1/status
+        grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/1/status
+        grep -Eq '^[^ ]+ / [^ ]+ ro(,| )' /proc/1/mounts
+        if touch /app/.write-test 2>/dev/null; then exit 1; fi
+    """)
+    stored = docker("exec", container, "sha256sum", "/tmp/cyctf-flag").split()[0]
+    require(stored == hashlib.sha256(value).hexdigest().encode(), "受限文件内容不匹配")
+
+
+def verify(run, name):
+    print(f"[{name}] 构建 linux/amd64 并验证沙盒契约", flush=True)
+    image, port = build(run, name)
+    limits = ["--platform", "linux/amd64", "--label", f"cyctf.verify={run}",
+              "--network", run, "--user", "65532:65532", "--read-only",
+              "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+              "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777",
+              "--memory", "256m", "--memory-swap", "256m", "--cpus", "0.5",
+              "--pids-limit", "64"]
+    empty_name = f"{run}-{name}-empty"
+    empty = subprocess.run(["docker", "run", "--name", empty_name, *limits, image],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+    require(empty.returncode == 64, "未注入输入时入口应拒绝启动")
+    check_filesystem(empty_name)
+    docker("rm", empty_name)
+
+    for suffix in ("", "-!$%|~"):
+        # 只向受测容器注入一次性合成值，既不传命令行明文，也不回显响应。
+        value = "CYCTF" + "{" + secrets.token_hex(16) + suffix + "}"
+        expected = hashlib.sha256(value.encode()).hexdigest()
+        container = docker("run", "-d", *limits, "--env", "CYCTF_FLAG", image,
+                           env={**os.environ, "CYCTF_FLAG": value}).decode().strip()
+        try:
+            host = docker("inspect", "--format",
+                          "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+                          container).decode().strip()
+            require(host, "实例未接入测试网桥")
+            docker("run", "--rm", "-i", *limits, "--entrypoint", "python3", CLIENT,
+                   "-IB", "-", name, host, port, expected, input=PROBE, timeout=60)
+            check_runtime(container, value.encode())
+        finally:
+            docker("rm", "-f", container)
+    print(f"[{name}] 通过 · 端口 {port} · 两组动态响应 · 权限及环境清理", flush=True)
+
+
+if __name__ == "__main__":
+    run_id, *selected = sys.argv[1:]
+    require(re.fullmatch(r"cyctf-verify-[a-f0-9]{24}", run_id), "请使用 scripts/verify.sh")
+    require(set(selected) <= set(NAMES), "未知模板，可选值为 " + "、".join(NAMES))
+    network = json.loads(docker("network", "inspect", run_id))[0]
+    require(network["Internal"] and network["Driver"] == "bridge", "需要隔离的内部网桥")
+    if subprocess.run(["docker", "image", "inspect", CLIENT],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        docker("pull", "--platform", "linux/amd64", CLIENT)
+    for template_name in selected or NAMES:
+        verify(run_id, template_name)
