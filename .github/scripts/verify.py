@@ -26,27 +26,35 @@ def docker(*args, **kwargs):
 
 
 def check_compose(name):
-    data = json.loads(docker("compose", "--env-file", "/dev/null", "-f",
-                            f"{name}/docker-compose.yml", "config", "--format", "json",
-                            env={**os.environ, "CYCTF_FLAG": "render-only"}))
-    require(set(data["services"]) == {"challenge"}, "每个模板必须是独立的单服务项目")
-    service = data["services"]["challenge"]
-    require(Path(service["build"]["context"]).resolve() == ROOT / name
-            and service["build"].get("dockerfile", "Dockerfile") == "Dockerfile"
-            and service["build"]["network"] == "none"
-            and service["platform"] == "linux/amd64"
-            and service["environment"] == {"CYCTF_FLAG": "render-only"}
-            and not any(service.get(k) for k in ("ports", "volumes", "privileged", "command", "entrypoint"))
-            and not {"user", "healthcheck"} & service.keys()
-            and set(service["networks"]) == {"default"} and data["networks"]["default"]["internal"],
-            "Compose 构建、注入或网络配置不合规")
-    require(service["read_only"]
-            and service["cap_drop"] == ["ALL"]
-            and service["security_opt"] == ["no-new-privileges:true"]
-            and service["tmpfs"] == ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
-            and int(service["mem_limit"]) == int(service["memswap_limit"]) == 256 * 1024**2
-            and float(service["cpus"]) == 0.5 and int(service["pids_limit"]) == 64,
-            "Compose 权限或资源配置不合规")
+    """仅校验本地调试编排。完整沙盒约束由 verify() 的 docker run 独立执行。"""
+    target = 9000 if name.endswith("-tcp") else 8080
+    env = os.environ.copy()
+    env.pop("CYCTF_FLAG", None)
+    env.pop("CHALLENGE_PORT", None)
+    # 先验证默认端口和未赋值的输入，再验证环境透传及仅宿主机端口变化。
+    for published in (target, target + 10000):
+        if published != target:
+            env.update(CHALLENGE_PORT=str(published), CYCTF_FLAG=secrets.token_hex(16))
+        data = json.loads(docker("compose", "--env-file", os.devnull, "-f",
+                                 str(ROOT / name / "docker-compose.yml"),
+                                 "config", "--format", "json", env=env))
+        require(set(data["services"]) == {"challenge"}, "每个模板只能包含 challenge 服务")
+        service = data["services"]["challenge"]
+        build = service.get("build") or {}
+        require(build.get("context") and Path(build["context"]).resolve() == ROOT / name
+                and build.get("dockerfile", "Dockerfile") == "Dockerfile"
+                and not build.get("dockerfile_inline"), "必须使用本题目录和 Dockerfile 构建")
+        require(service.get("environment") == {"CYCTF_FLAG": env.get("CYCTF_FLAG")},
+                "Compose 只能透传 CYCTF_FLAG，不能写入固定值")
+        require(not any(service.get(k) for k in ("privileged", "volumes", "volumes_from", "network_mode"))
+                and all(service.get(k) is None for k in ("command", "entrypoint", "user", "healthcheck")),
+                "Compose 禁止特权、挂载、网络模式或镜像运行参数覆盖")
+        ports = service.get("ports") or []
+        require(len(ports) == 1 and ports[0].get("host_ip") == "127.0.0.1"
+                and ports[0].get("protocol", "tcp") == "tcp" and ports[0].get("target") == target
+                and str(ports[0].get("published")) == str(published),
+                f"Compose 只能在 127.0.0.1 发布本题 TCP 端口 {target}，须支持 CHALLENGE_PORT")
+    return target
 
 
 def build(run, name):
@@ -55,8 +63,7 @@ def build(run, name):
         require(not path.is_symlink(), "题目目录不能依赖符号链接")
         if path.is_file():
             require(not LITERAL.search(path.read_bytes()), f"{path.name} 疑似包含硬编码答案")
-    port = 9000 if name.endswith("-tcp") else 8080
-    check_compose(name)
+    port = check_compose(name)
 
     image = f"{run}:{name}"
     docker("build", "--quiet", "--platform", "linux/amd64", "--network", "none",

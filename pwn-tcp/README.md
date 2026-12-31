@@ -6,17 +6,17 @@
 
 ## 在本目录运行
 
-本目录可以单独复制、改名和构建。[Compose](docker-compose.yml) 仅使用当前目录的 [Dockerfile](Dockerfile) 和[入口脚本](entrypoint.sh)。服务仅接入内部网络，以下命令在容器内请求本机端口。
+本目录可以独立构建。[docker-compose.yml](docker-compose.yml) 只用于本地开发调试，使用本题的 [Dockerfile](Dockerfile) 和[入口脚本](entrypoint.sh)。默认发布到 `127.0.0.1:9000`，可用 `CHALLENGE_PORT` 更改宿主机端口。以下命令需要 Compose v2、Python 3 和 `nc`，只使用临时合成输入。
 
 ```bash
 (
   set -eu
   export COMPOSE_PROJECT_NAME="cyctf-demo-$$"
-  export CYCTF_FLAG
+  export CHALLENGE_PORT="${CHALLENGE_PORT:-9000}" CYCTF_FLAG
   CYCTF_FLAG=$(python3 -c 'import secrets; print("CYCTF" + "{" + secrets.token_hex(16) + "}")')
   trap 'docker compose down --rmi local' EXIT
   docker compose up -d --build --wait
-  printf 'PING\n' | docker compose exec -T challenge busybox nc -n -w 3 127.0.0.1 9000
+  printf 'PING\n' | nc -w 3 127.0.0.1 "$CHALLENGE_PORT"
 )
 ```
 
@@ -24,4 +24,6 @@
 
 在 `Ping.handle` 中替换请求处理逻辑。就绪探针会只连接后断开，不能依赖每个连接都发来完整请求。示例不执行客户端命令。
 
-在完整模板仓库中可从本目录执行 `../.github/scripts/verify.sh pwn-tcp` 验证原始示例。修改响应协议后同步更新相应测试。通过[镜像构建与登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要，再到后台填写题目资料、`tcp` 协议、目标端口 `9000`、内存档位和 Flag 规则。
+交付前须在模板仓库根目录运行 `./.github/scripts/verify.sh` 并通过完整沙盒自检。开发时可在本目录运行 `../.github/scripts/verify.sh pwn-tcp` 单独检查本题。修改响应协议后同步更新测试。
+
+正式赛不读取 Compose。按[镜像登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要后，在 CYCTF 后台配置镜像摘要、`tcp` 协议、目标端口 `9000`、内存档位、实例并发上限和 Flag 规则。平台调度镜像并强制执行安全隔离。

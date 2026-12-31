@@ -1,6 +1,12 @@
 # CYCTF 动态 Flag 题目容器模板
 
-九个独立的 Linux 容器模板，包含三道能直接在浏览器里解答的动态题和六个基础服务示例。每个题目目录都有自己的 `Dockerfile`、`docker-compose.yml` 和入口脚本，能单独构建、启动。**题目信息和 Flag 规则在 CYCTF 后台维护**，运行时平台只注入 `CYCTF_FLAG`。
+九个独立的 Linux 容器模板，包含三道能直接在浏览器里解答的动态题和六个基础服务示例。每个题目目录都有自己的 `Dockerfile`、`docker-compose.yml` 和入口脚本，能单独构建、启动。容器只接收一个业务变量 `CYCTF_FLAG`。
+
+| 阶段 | 负责的事 |
+| --- | --- |
+| 本地开发 | 每题的 `docker-compose.yml` 负责构建、透传合成输入和发布本机回环端口。只用于调试可信代码，不限制容器出站或资源用量。 |
+| 交付前自检 | 在模板仓库根目录运行 `./.github/scripts/verify.sh`，通过完整沙盒自检后再交付。脚本使用独立的 `docker run` 施加限制。 |
+| 正式比赛 | 在 CYCTF 后台配置镜像摘要、服务端口、内存档位、实例并发上限和 Flag 规则。平台直接调度镜像并强制执行隔离策略，正式赛不读取题目的 Compose 文件。 |
 
 ## 可直接试玩的动态题
 
@@ -10,14 +16,14 @@
 | [flag-wordlist · 潮汐航线](flag-wordlist/README.md) | 沿海图坐标寻找五个港口，按顺序拼接港名 | [词表模板与候选词](docs/wordlist.md) |
 | [flag-starlark · 信标调度](flag-starlark/README.md) | 按拍号奇偶选择通道，拼接信标读数 | [Starlark 派生脚本](docs/starlark.md) |
 
-在原生 Linux 版 Docker Engine、Compose v2 和 Python 3 环境中，进入任一题目目录运行预览。
+准备支持 Linux 容器的 Docker Engine 或 Docker Desktop、Compose v2、Python 3 和 POSIX Shell。进入任一互动题目录运行预览。
 
 ```bash
 cd flag-leet
 ./preview.sh
 ```
 
-脚本只使用随机合成输入。用本机浏览器打开终端显示的地址，按回车或 Ctrl+C 回收该预览。三道题均使用 Python 标准库，监听 HTTP `8080`，只接入内部网桥，不发布宿主机端口。预览地址需要本机能直接访问 Docker 网桥。
+脚本使用随机合成输入，自动选择空闲的 `CHALLENGE_PORT`，将本机 `127.0.0.1` 上的该端口映射到容器的 `8080`。在浏览器打开终端显示的 `http://127.0.0.1:<端口>/`，按回车或 Ctrl+C 回收预览。使用远程 Docker 时，回环地址属于 Docker 主机，需将显示的端口转发到本机。
 
 谜面随注入的值变化。容器核对解题步骤的最终答案，答对后才显示该实例的 Flag，选手再将 Flag 原样提交到平台计分。正式出题前请在私有环境中替换公开谜面和解题逻辑。
 
@@ -46,26 +52,26 @@ cd flag-leet
 
 ## 本地运行基础服务
 
-需要 Linux、Docker Engine、Compose v2、Bash 和 Python 3.10+。构建目标为 `linux/amd64`。首次构建需要能拉取固定摘要的基础镜像，题目运行时无需联网。
+本地 Compose 使用 Docker 默认构建架构，交付镜像必须为 `linux/amd64`。首次构建需备好固定摘要的基础镜像，题目运行时无需联网。
 
-以下命令只启动 Python HTTP 示例。进入其他题目目录即可使用该题自己的编排和测试命令。每个题目目录都可单独复制、改名，并在目录内运行 `docker build --platform linux/amd64 .` 或 `docker compose up --build`。复制时请同时保留隐藏文件 `.dockerignore`。
+以下命令用 Python 3 生成合成输入并从宿主机访问服务。HTTP 默认发布到 `127.0.0.1:8080`，裸 TCP 默认发布到 `127.0.0.1:9000`。若端口已占用，可先执行 `export CHALLENGE_PORT=18080`。该变量只修改本机端口，不影响容器监听端口或后台设置。
 
 ```bash
 cd web-python
 (
   set -eu
   export COMPOSE_PROJECT_NAME="cyctf-demo-$$"
-  export CYCTF_FLAG
+  export CHALLENGE_PORT="${CHALLENGE_PORT:-8080}" CYCTF_FLAG
   CYCTF_FLAG=$(python3 -c 'import secrets; print("CYCTF" + "{" + secrets.token_hex(16) + "}")')
   trap 'docker compose down --rmi local' EXIT
   docker compose config -q
   docker compose up -d --build --wait
-  docker compose exec -T challenge busybox wget -qO- http://127.0.0.1:8080/
+  curl --noproxy '*' -fsS "http://127.0.0.1:$CHALLENGE_PORT/"
 )
 cd ..
 ```
 
-每份编排只有一个 `challenge` 服务和独立的内部网桥，不发布宿主机端口。以上命令输出一行 64 位摘要，退出子 shell 时回收该项目。**本地仅使用随机合成值**。即使 PID 1 的环境已清理，Docker 管理接口仍可查看创建容器时的环境配置。不要在本地使用赛事答案，也不要分享完整的容器检查或 Compose 渲染结果。
+以上命令输出一行 64 位摘要，退出子 Shell 时回收该项目。**本地仅使用随机合成值**。Docker 管理接口可以查看容器创建时的环境配置。本地调试结束后用 `docker compose down` 销毁容器及其可写层。需要再次注入时请重建容器，入口脚本拒绝覆盖已有输入文件。不要分享完整的容器检查或 Compose 渲染结果。
 
 ## 靶机沙盒契约
 
@@ -73,8 +79,8 @@ cd ..
 | --- | --- |
 | 启动 | 单容器，镜像内置入口。平台不覆盖命令或参数，不挂载凭据、宿主目录或服务账号令牌 |
 | 身份 | UID:GID 固定为 `65532:65532`，丢弃全部 Linux capabilities，禁止提权，兼容 gVisor 的 `runsc` 运行时 |
-| 文件 | 只读根文件系统。仅使用 `/tmp` 写入，上限 16 MiB。靶机使用限额临时卷，本地用 `tmpfs` 模拟 |
-| 资源 | 内存请求与上限同为 256 或 512 MiB，示例按 256 MiB 运行。CPU 请求 50m、上限 500m。临时存储请求 16 MiB、上限 32 MiB |
+| 文件 | 只读根文件系统。仅使用 `/tmp` 写入，上限 16 MiB。靶机使用限额临时卷，交付自检用 `tmpfs` 模拟 |
+| 资源 | 内存请求与上限同为 256 或 512 MiB，自检按 256 MiB 运行。CPU 请求 50m、上限 500m。临时存储请求 16 MiB、上限 32 MiB |
 | 网络 | 禁止出站，服务监听所有容器接口。首个目标端口接受 `tcpSocket` 就绪探测，客户端可在连接后立即断开 |
 | 镜像 | 使用审核过的 `linux/amd64` 镜像，按 manifest 摘要固定。目标节点必须预先缓存镜像，实例启动时不拉取 |
 
@@ -82,14 +88,14 @@ cd ..
 
 ## 自检与出题
 
-在模板仓库根目录运行以下命令。第一条检查全部模板，第二条只检查选中的两个。
+完整自检需要 Bash、Python 3.10+、Compose v2 和能够运行 `linux/amd64` 容器的 Docker 环境。在模板仓库根目录执行第一条命令检查全部模板。第二条用于开发中快速检查选中的两个。
 
 ```bash
 ./.github/scripts/verify.sh
 ./.github/scripts/verify.sh flag-leet flag-starlark
 ```
 
-[自检脚本](.github/scripts/verify.sh) 核对独立编排、镜像用户、架构与端口，扫描源码、镜像元数据和未注入输入的容器文件系统，检查是否存在硬编码答案。它先验证缺少动态输入时拒绝启动，再向同一镜像的两个新实例注入不同的合成值。独立客户端在内部网桥上测试端口就绪和实际应答，同时检查受限文件、只读根、权限、PID 1 环境和日志。退出时只清理本次创建的测试容器、镜像标签和网络。
+[自检脚本](.github/scripts/verify.sh) 先渲染开发 Compose，核对构建目录、输入透传和回环端口。随后独立构建镜像，在禁止出站的内部网桥上按上述沙盒契约运行，限制为 0.5 核、256 MiB 和 64 个进程或线程。脚本扫描源码、镜像元数据和容器文件系统，检查硬编码答案、缺少输入时拒绝启动、两组合成输入的实际应答、受限文件、PID 1 环境及日志。退出时只清理本次创建的容器、镜像标签和网络。
 
 三道互动题的自检会从网页提取线索，分别模拟答错、重试和答对，核对奖励与注入值逐字一致。测试客户端不读取题目源码或答案文件。
 

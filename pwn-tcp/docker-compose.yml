@@ -1,16 +1,5 @@
 services:
   challenge:
-    build: { context: ., network: none }
-    platform: linux/amd64
+    build: .
     environment: [CYCTF_FLAG]
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
-    mem_limit: 256m
-    memswap_limit: 256m
-    cpus: 0.5
-    pids_limit: 64
-
-networks:
-  default: { internal: true }
+    ports: ["127.0.0.1:${CHALLENGE_PORT:-9000}:9000"]

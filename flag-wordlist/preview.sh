@@ -1,5 +1,5 @@
 #!/bin/sh
-# 仅供原生 Linux Docker 本地预览，不打入镜像。
+# 仅供本机预览，不打入镜像。
 set +x
 set -eu
 cd "$(dirname "$0")"
@@ -14,16 +14,28 @@ PY
 )
 
 compose() {
-    CYCTF_FLAG="$sample" docker compose --env-file /dev/null -f docker-compose.yml -p "$project" "$@"
+    CYCTF_FLAG="$sample" CHALLENGE_PORT="$port" docker compose --env-file /dev/null -f docker-compose.yml -p "$project" "$@"
 }
 cleanup() {
     compose down --timeout 2 --rmi local
 }
+port=8080
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-compose up --build -d --wait --wait-timeout 30
-host=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q challenge)")
-test -n "$host"
-printf '请在本机浏览器打开 http://%s:8080/\n按回车结束预览并清理。\n' "$host"
+compose build
+# 构建完成后再选端口，缩短释放本机套接字到 Docker 绑定之间的间隔。
+port=$(python3 -IB - <<'PY'
+import socket
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    print(sock.getsockname()[1])
+PY
+)
+compose up -d --no-build --wait --wait-timeout 30
+if [ "$(compose port challenge 8080)" != "127.0.0.1:$port" ]; then
+    echo '预览端口映射与预期不符' >&2
+    exit 1
+fi
+printf '请在本机浏览器打开 http://127.0.0.1:%s/\n按回车结束预览并清理。\n' "$port"
 read -r finish || :
