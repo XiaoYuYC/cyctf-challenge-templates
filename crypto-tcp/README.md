@@ -26,4 +26,4 @@
 
 交付前须在模板仓库根目录运行 `./.github/scripts/verify.sh` 并通过完整沙盒自检。开发时可在本目录运行 `../.github/scripts/verify.sh crypto-tcp` 单独检查本题。修改响应协议后同步更新测试。
 
-正式赛不读取 Compose。按[镜像登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得摘要后，在 CYCTF 后台配置镜像摘要、`tcp` 协议、目标端口 `9000`、内存档位、实例并发上限和 Flag 规则。平台调度镜像并强制执行安全隔离。
+正式赛不读取 Compose。按[镜像登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)取得完整镜像地址后，在 CYCTF 后台配置 `image`、`tcp` 协议、目标端口 `9000`、内存档位、实例并发上限和 Flag 规则。平台调度镜像并强制执行安全隔离。

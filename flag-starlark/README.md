@@ -16,7 +16,7 @@
 
 1. 保留本目录全部文件（包括 `.dockerignore`）。[Compose](docker-compose.yml) 和 [Dockerfile](Dockerfile) 的构建上下文均为本目录，无需其他模板或仓库根目录文件。
 2. 在 [server.py](server.py) 中更换谜面逻辑，在 [index.html](index.html) 和 [style.css](style.css) 中调整题面。`make_puzzle()` 在六行中安排三个奇数拍和三个偶数拍。若改变通道选择规则，需同时更新页面展示的条件表达式。题面中的表达式仅用于提示玩家，不接受或执行用户脚本。
-3. 按[镜像登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)构建并预载镜像。后台选择动态专属环境，配置 HTTP、目标端口 `8080`、内存档位、实例并发上限和镜像摘要。选择 `starlark`，填入 `gen_flag(ctx)` 并手动预演。脚本由平台沙盒运行，容器无需 Starlark 解释器、脚本或派生密钥。参见[后台配置示例](https://github.com/XiaoYuYC/cyctf-challenge-templates/blob/main/docs/starlark.md)。
+3. 按[镜像登记流程](https://github.com/XiaoYuYC/cyctf-challenge-templates#构建镜像并在后台登记)构建并推送镜像。后台选择动态专属环境，配置 HTTP、目标端口 `8080`、内存档位、实例并发上限和完整镜像地址 `image`。选择 `starlark`，填入 `gen_flag(ctx)` 并手动预演。脚本由平台沙盒运行，容器无需 Starlark 解释器、脚本或派生密钥。参见[后台配置示例](https://github.com/XiaoYuYC/cyctf-challenge-templates/blob/main/docs/starlark.md)。
 4. [入口脚本](entrypoint.sh) 只接收平台注入的 `CYCTF_FLAG`。服务按该值布置谜面，`GET /` 不返回 Flag，`POST /solve` 仅在解答正确时返回原值。表单解答不区分字母大小写，提交到平台的 Flag 请原样复制。
 
 本题的 `docker-compose.yml` 仅用于本地开发调试，手动运行时默认发布到 `127.0.0.1:8080`。正式赛不读取 Compose。CYCTF 按后台设置调度镜像并强制执行安全隔离。
